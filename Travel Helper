@@ -1,0 +1,232 @@
+import 'package:flutter/material.dart';
+
+void main() => runApp(TravelHelperApp());
+
+class TravelHelperApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Travel Helper',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+      ),
+      home: RoutesScreen(),
+    );
+  }
+}
+
+class RouteModel {
+  final String title;
+  final String description;
+  final String destination;
+  final double price;
+
+  RouteModel({required this.title, required this.description, required this.destination, required this.price});
+}
+
+class Booking {
+  final String routeTitle;
+  final DateTime date;
+  final String travelerName;
+
+  Booking({required this.routeTitle, required this.date, required this.travelerName});
+}
+
+class RoutesScreen extends StatefulWidget {
+  @override
+  _RoutesScreenState createState() => _RoutesScreenState();
+}
+
+class _RoutesScreenState extends State<RoutesScreen> {
+  // Sample data
+  List<RouteModel> routes = [
+    RouteModel(
+      title: 'Beach Paradise',
+      description: 'Relax on the sunny beaches and enjoy ocean views.',
+      destination: 'Malibu Beach',
+      price: 199.99,
+    ),
+    RouteModel(
+      title: 'Mountain Adventure',
+      description: 'Hiking and exploring mountain trails.',
+      destination: 'Rocky Mountains',
+      price: 299.99,
+    ),
+  ];
+
+  List<Booking> bookings = [];
+
+  void addBooking(Booking booking) {
+    setState(() {
+      bookings.add(booking);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Travel Routes'),
+        actions: [
+          IconButton(
+            icon: Icon(Icons.bookmark),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => BookingsScreen(bookings: bookings),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      body: ListView.builder(
+        itemCount: routes.length,
+        itemBuilder: (context, index) {
+          final route = routes[index];
+          return ListTile(
+            title: Text(route.title),
+            subtitle: Text('Destination: ${route.destination}'),
+            trailing: Text('\$${route.price.toStringAsFixed(2)}'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => RouteDetailsScreen(
+                    route: route,
+                    onBook: (name, date) {
+                      addBooking(Booking(
+                        routeTitle: route.title,
+                        date: date,
+                        travelerName: name,
+                      ));
+                    },
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class RouteDetailsScreen extends StatefulWidget {
+  final RouteModel route;
+  final Function(String name, DateTime date) onBook;
+
+  RouteDetailsScreen({required this.route, required this.onBook});
+
+  @override
+  _RouteDetailsScreenState createState() => _RouteDetailsScreenState();
+}
+
+class _RouteDetailsScreenState extends State<RouteDetailsScreen> {
+  final _nameController = TextEditingController();
+  DateTime? _selectedDate;
+
+  Future<void> _pickDate() async {
+    DateTime initialDate = DateTime.now().add(Duration(days: 1));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(Duration(days: 365)),
+    );
+    if (picked != null) {
+      setState(() {
+        _selectedDate = picked;
+      });
+    }
+  }
+
+  void _bookTravel() {
+    if (_nameController.text.isEmpty || _selectedDate == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Please enter your name and select a date')),
+      );
+      return;
+    }
+    widget.onBook(_nameController.text, _selectedDate!);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Booking confirmed!')),
+    );
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final route = widget.route;
+    return Scaffold(
+      appBar: AppBar(title: Text(route.title)),
+      body: Padding(
+        padding: EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Description: ${route.description}', style: TextStyle(fontSize: 16)),
+            SizedBox(height: 10),
+            Text('Destination: ${route.destination}', style: TextStyle(fontSize: 16)),
+            SizedBox(height: 10),
+            Text('Price: \$${route.price.toStringAsFixed(2)}', style: TextStyle(fontSize: 16)),
+            Divider(height: 30),
+            TextField(
+              controller: _nameController,
+              decoration: InputDecoration(labelText: 'Your Name'),
+            ),
+            SizedBox(height: 10),
+            Row(
+              children: [
+                Text(
+                  _selectedDate == null
+                      ? 'Select travel date'
+                      : 'Date: ${_selectedDate!.toLocal().toString().split(' ')[0]}',
+                ),
+                SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: _pickDate,
+                  child: Text('Pick Date'),
+                ),
+              ],
+            ),
+            SizedBox(height: 20),
+            Center(
+              child: ElevatedButton(
+                onPressed: _bookTravel,
+                child: Text('Book Now'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class BookingsScreen extends StatelessWidget {
+  final List<Booking> bookings;
+
+  BookingsScreen({required this.bookings});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('My Bookings')),
+      body: bookings.isEmpty
+          ? Center(child: Text('No bookings yet.'))
+          : ListView.builder(
+              itemCount: bookings.length,
+              itemBuilder: (context, index) {
+                final booking = bookings[index];
+                return ListTile(
+                  title: Text(booking.routeTitle),
+                  subtitle: Text(
+                      'Traveler: ${booking.travelerName}\nDate: ${booking.date.toLocal().toString().split(' ')[0]}'),
+                );
+              },
+            ),
+    );
+  }
+}
